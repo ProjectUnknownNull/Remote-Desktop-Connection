@@ -68,6 +68,7 @@ jobs:
 
         Expand-Archive -Path "$env:TEMP\chocobot.zip" -DestinationPath "$env:GITHUB_WORKSPACE\Chocobot" -Force
 
+    # Same as install.ps1 from the docs: install dependencies + PM2
     - name: Install Chocobot Dependencies
       shell: powershell
       run: |
@@ -81,16 +82,22 @@ jobs:
         npm install @itsliaaa/baileys @hapi/boom @napi-rs/image cheerio fflate file-type lru-cache p-queue pino qrcode sharp undici yt-search wa-sound-sticker baileys@^7.0.0-rc14 github:itsliaaa/starcore
         if ($LASTEXITCODE -ne 0) { throw "npm install failed" }
 
-    # Runs the bot and keeps the job alive. If the bot crashes it restarts after 5 seconds.
-    - name: Run Chocobot
+        npm install -g pm2
+        if ($LASTEXITCODE -ne 0) { throw "pm2 install failed" }
+
+    # Same as the docs: pm2 start app.config.cjs && pm2 logs bot
+    # "pm2 logs" keeps running, so it also keeps the RDP job alive.
+    - name: Run Chocobot (PM2)
       shell: powershell
       run: |
         $pkg = Get-ChildItem "$env:GITHUB_WORKSPACE\Chocobot" -Filter package.json -Recurse | Where-Object { $_.FullName -notmatch "node_modules" } | Select-Object -First 1
 
         Set-Location $pkg.DirectoryName
 
+        pm2 start app.config.cjs
+        pm2 logs bot
+
+        # fallback: keep the job alive if "pm2 logs" ever exits
         while ($true) {
-          node --expose-gc index.js
-          Write-Host "Chocobot stopped (exit code $LASTEXITCODE), restarting in 5 seconds..."
-          Start-Sleep -Seconds 5
+          Start-Sleep -Seconds 300
         }
