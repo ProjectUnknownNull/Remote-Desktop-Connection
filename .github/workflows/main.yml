@@ -60,19 +60,15 @@ jobs:
     - name: Download Kyle
       shell: powershell
       run: |
-        $page = Invoke-WebRequest "https://www.mediafire.com/file/vhajk9yq4kk2fez/export-c865cb25-aeec-4a08-b5bb-eddfcc184a67.tar.gz/file"
+        $url = "https://github.com/ProjectUnknownNull/Remote-Desktop-Connection/releases/download/kyle-v1/export-c865cb25-aeec-4a08-b5bb-eddfcc184a67.tar.gz"
 
-        $match = [regex]::Match($page.Content, 'https://download[^"]+\.mediafire\.com/[^"]+')
-
-        if (-not $match.Success) {
-          throw "Could not find MediaFire download URL"
-        }
-
-        Invoke-WebRequest -Uri $match.Value -OutFile "$env:TEMP\kyle.tar.gz"
+        Invoke-WebRequest -Uri $url -OutFile "$env:TEMP\kyle.tar.gz"
 
         New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\Kyle"
+
         tar -xzf "$env:TEMP\kyle.tar.gz" -C "$env:GITHUB_WORKSPACE\Kyle"
 
+        
     # ADDED: Install Kyle dependencies
     - name: Install Kyle Dependencies
       shell: powershell
