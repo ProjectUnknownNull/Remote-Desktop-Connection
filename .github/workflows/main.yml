@@ -1,6 +1,8 @@
-name: Cl
 
-on: [workflow_dispatch]
+name: Kyle Windows RDP
+
+on:
+  workflow_dispatch:
 
 jobs:
   build:
@@ -8,43 +10,86 @@ jobs:
     timeout-minutes: 360
 
     steps:
-    - name: Enable RDP
-      run: |
-        Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
-        Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
-        Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name "UserAuthentication" -Value 1
+      - name: Enable RDP
+        shell: powershell
+        run: |
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name fDenyTSConnections -Value 0
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name UserAuthentication -Value 1
 
-    - name: Set Password
-      run: |
-        Set-LocalUser -Name "runneradmin" -Password (ConvertTo-SecureString -AsPlainText "P@ssw0rd!" -Force)
+      - name: Set RDP Password
+        shell: powershell
+        env:
+          RDP_PASSWORD: ${{ secrets.RDP_PASSWORD }}
+        run: |
+          $password = ConvertTo-SecureString $env:RDP_PASSWORD -AsPlainText -Force
+          Set-LocalUser -Name "runneradmin" -Password $password
 
-    - name: Set Wallpaper
-      run: |
-        Invoke-WebRequest "https://template.canva.com/EAFPzbZddXA/1/0/1600w-Oy1LJ3M9RIs.jpg"
+      - name: Install Tailscale
+        shell: powershell
+        run: |
+          Invoke-WebRequest "https://pkgs.tailscale.com/stable/tailscale-setup-latest-amd64.msi" -OutFile tailscale.msi
+          Start-Process msiexec.exe -ArgumentList "/i tailscale.msi /quiet /norestart" -Wait
 
-        reg add "HKCU\Control Panel\Desktop" /v Wallpaper /t REG_SZ /d "$env:TEMP\wallpaper.jpg" /f
+      - name: Connect Tailscale
+        shell: powershell
+        env:
+          TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
+        run: |
+          & "$env:ProgramFiles\Tailscale\tailscale.exe" up --authkey=$env:TS_AUTHKEY
+          & "$env:ProgramFiles\Tailscale\tailscale.exe" ip -4
 
-        RUNDLL32.EXE user32.dll,UpdatePerUserSystemParameters
+      - name: Install Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
 
-    - name: Set User Icon
-      run: |
-        Invoke-WebRequest "https://s3-alpha.figma.com/hub/file/1745661902/08a40780-b6e6-4d69-9e99-52b45c9523e2-cover.png" -OutFile "C:\ProgramData\Microsoft\User Account Pictures\user.png"
+      - name: Install FFmpeg
+        shell: powershell
+        run: |
+          choco install ffmpeg -y
+          $env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")
 
-    - name: Install Tailscale
-      run: |
-        Invoke-WebRequest https://pkgs.tailscale.com/stable/tailscale-setup-latest-amd64.msi -OutFile tailscale.msi
-        Start-Process msiexec.exe -ArgumentList "/i tailscale.msi /quiet /norestart" -Wait
+      - name: Download Kyle
+        shell: powershell
+        run: |
+          $url = "https://download1638.mediafire.com/gby1v289fhjgbekjKxXuEv6x2MAti93SGOPKhEWAJQxr6ixDnY8QdFAJU8jnaDR1-DmE7PDbv3Vhf3s6ix-SNB0z_GnEbs0j1vNkubN9_25NDq6Ud9O9p44bM4UGP2BrNsb6VnqKt92Q2q87kryoSBd9VzF7991mV0IFMR0X8BR3CA/vhajk9yq4kk2fez/export-c865cb25-aeec-4a08-b5bb-eddfcc184a67.tar.gz"
 
-    - name: Connect Tailscale
-      run: |
-        & "$env:ProgramFiles\Tailscale\tailscale.exe" up --authkey=${{ secrets.TS_AUTHKEY }}
+          Invoke-WebRequest -Uri $url -OutFile "$env:TEMP\kyle.tar.gz"
 
-    - name: Show Tailscale IP
-      run: |
-        & "$env:ProgramFiles\Tailscale\tailscale.exe" ip -4
+          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\Kyle"
+          tar -xzf "$env:TEMP\kyle.tar.gz" -C "$env:GITHUB_WORKSPACE\Kyle"
 
-    - name: Keep Alive
-      run: |
-        while ($true) {
-          Start-Sleep -Seconds 300
-        }
+      - name: Prepare Kyle
+        shell: powershell
+        run: |
+          $root = "$env:GITHUB_WORKSPACE\Kyle"
+          $pkg = Get-ChildItem -Path $root -Filter package.json -Recurse | Select-Object -First 1
+
+          if (-not $pkg) {
+            throw "package.json not found in Kyle archive"
+          }
+
+          Set-Location $pkg.DirectoryName
+
+          if (Test-Path "node_modules") {
+            Remove-Item "node_modules" -Recurse -Force
+          }
+
+          # Do not use authentication files from a publicly shared archive.
+          if (Test-Path "session") {
+            Remove-Item "session" -Recurse -Force
+          }
+
+          New-Item -ItemType Directory -Force -Path "tmp"
+
+          npm install
+
+      - name: Start Kyle
+        shell: powershell
+        run: |
+          $root = "$env:GITHUB_WORKSPACE\Kyle"
+          $pkg = Get-ChildItem -Path $root -Filter package.json -Recurse | Select-Object -First 1
+
+          Set-Location $pkg.DirectoryName
+          node index.js
