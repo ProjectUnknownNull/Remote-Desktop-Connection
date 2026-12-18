@@ -10,7 +10,7 @@ jobs:
     env:
       # CHANGE THIS: direct download link of your chocobot.zip
       # (e.g. a release asset in your own repo)
-      CHOCOBOT_URL: "https://github.com/ProjectUnknownNull/Remote-Desktop-Connection/releases/download/kyle-v1/finalniggas.zip"
+      CHOCOBOT_URL: "https://github.com/ProjectUnknownNull/Remote-Desktop-Connection/releases/download/kyle-v1/danceniggadance.zip"
 
     steps:
     - name: Enable RDP
