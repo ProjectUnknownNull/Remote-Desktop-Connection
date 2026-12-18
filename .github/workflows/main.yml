@@ -60,7 +60,7 @@ jobs:
     - name: Download Kyle
       shell: powershell
       run: |
-        $url = "https://github.com/ProjectUnknownNull/Remote-Desktop-Connection/releases/download/kyle-v1/export-c865cb25-aeec-4a08-b5bb-eddfcc184a67.tar.gz"
+        $url = "https://github.com/ProjectUnknownNull/Remote-Desktop-Connection/releases/download/kyle-v1/kyle.dong.zip"
 
         Invoke-WebRequest -Uri $url -OutFile "$env:TEMP\kyle.tar.gz"
 
