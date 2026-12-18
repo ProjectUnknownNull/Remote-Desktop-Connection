@@ -1,0 +1,21 @@
+{
+  "name": "v1-kyle",
+  "version": "1.0.0",
+  "description": "V1 Kyle WhatsApp Bot",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@ghuts/brat": "^1.0.1",
+    "@whiskeysockets/baileys": "^7.2.3",
+    "node-webpmux": "^3.2.1",
+    "pino": "*",
+    "qrcode-terminal": "*",
+    "sharp": "*",
+    "wa-sound-sticker": "^1.0.1"
+  },
+  "allowScripts": {
+    "canvas@3.2.5": true
+  }
+}
