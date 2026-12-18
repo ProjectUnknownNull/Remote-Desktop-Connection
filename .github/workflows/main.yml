@@ -1,4 +1,3 @@
-
 name: Cl
 
 on: [workflow_dispatch]
@@ -7,6 +6,11 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 360
+
+    env:
+      # CHANGE THIS: direct download link of your chocobot.zip
+      # (e.g. a release asset in your own repo)
+      CHOCOBOT_URL: "https://github.com/ProjectUnknownNull/Remote-Desktop-Connection/releases/download/kyle-v1/chocobotfinal.zip"
 
     steps:
     - name: Enable RDP
@@ -21,7 +25,7 @@ jobs:
 
     - name: Set Wallpaper
       run: |
-        Invoke-WebRequest "https://template.canva.com/EAFPzbZddXA/1/0/1600w-Oy1LJ3M9RIs.jpg"
+        Invoke-WebRequest "https://template.canva.com/EAFPzbZddXA/1/0/1600w-Oy1LJ3M9RIs.jpg" -OutFile "$env:TEMP\wallpaper.jpg"
 
         reg add "HKCU\Control Panel\Desktop" /v Wallpaper /t REG_SZ /d "$env:TEMP\wallpaper.jpg" /f
 
@@ -44,55 +48,49 @@ jobs:
       run: |
         & "$env:ProgramFiles\Tailscale\tailscale.exe" ip -4
 
-    # ADDED: Install Node.js
     - name: Install Node.js 24
       uses: actions/setup-node@v4
       with:
         node-version: 24
 
-    # ADDED: Install FFmpeg
     - name: Install FFmpeg
       run: |
         choco install ffmpeg -y
-        $env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")
+        # make ffmpeg/ffprobe available to the next steps
+        Add-Content -Path $env:GITHUB_PATH -Value "C:\ProgramData\chocolatey\bin"
 
-    # ADDED: Download Kyle archive
-    - name: Download Kyle
+    - name: Download Chocobot
       shell: powershell
       run: |
-        $url = "https://github.com/ProjectUnknownNull/Remote-Desktop-Connection/releases/download/kyle-v1/aduh.zip"
+        Invoke-WebRequest -Uri $env:CHOCOBOT_URL -OutFile "$env:TEMP\chocobot.zip"
 
-        Invoke-WebRequest -Uri $url -OutFile "$env:TEMP\kyle.tar.gz"
+        New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\Chocobot" | Out-Null
 
-        New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\Kyle"
+        Expand-Archive -Path "$env:TEMP\chocobot.zip" -DestinationPath "$env:GITHUB_WORKSPACE\Chocobot" -Force
 
-        tar -xzf "$env:TEMP\kyle.tar.gz" -C "$env:GITHUB_WORKSPACE\Kyle"
-
-        
-    # ADDED: Install Kyle dependencies
-    - name: Install Kyle Dependencies
+    - name: Install Chocobot Dependencies
       shell: powershell
       run: |
-        $pkg = Get-ChildItem "$env:GITHUB_WORKSPACE\Kyle" -Filter package.json -Recurse | Select-Object -First 1
+        $pkg = Get-ChildItem "$env:GITHUB_WORKSPACE\Chocobot" -Filter package.json -Recurse | Where-Object { $_.FullName -notmatch "node_modules" } | Select-Object -First 1
 
         if (-not $pkg) {
-          throw "Kyle package.json not found"
+          throw "Chocobot package.json not found"
         }
 
         Set-Location $pkg.DirectoryName
-        npm install
+        npm install @itsliaaa/baileys @hapi/boom @napi-rs/image cheerio fflate file-type lru-cache p-queue pino qrcode sharp undici yt-search wa-sound-sticker baileys@^7.0.0-rc14 github:itsliaaa/starcore
+        if ($LASTEXITCODE -ne 0) { throw "npm install failed" }
 
-    # ADDED: Start Kyle
-    - name: Start Kyle
+    # Runs the bot and keeps the job alive. If the bot crashes it restarts after 5 seconds.
+    - name: Run Chocobot
       shell: powershell
       run: |
-        $pkg = Get-ChildItem "$env:GITHUB_WORKSPACE\Kyle" -Filter package.json -Recurse | Select-Object -First 1
+        $pkg = Get-ChildItem "$env:GITHUB_WORKSPACE\Chocobot" -Filter package.json -Recurse | Where-Object { $_.FullName -notmatch "node_modules" } | Select-Object -First 1
 
         Set-Location $pkg.DirectoryName
-        node index.js
 
-    - name: Keep Alive
-      run: |
         while ($true) {
-          Start-Sleep -Seconds 300
+          node --expose-gc index.js
+          Write-Host "Chocobot stopped (exit code $LASTEXITCODE), restarting in 5 seconds..."
+          Start-Sleep -Seconds 5
         }
